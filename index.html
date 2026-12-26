@@ -2185,63 +2185,66 @@
     });
   </script>
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { 
-      getAuth, 
-      GoogleAuthProvider, 
-      signInWithPopup, 
-      onAuthStateChanged 
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getAuth,
+    GoogleAuthProvider,
+    signInWithRedirect,
+    getRedirectResult,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-    // 1. Dán cấu hình Firebase dự án của bạn vào đây
-    const firebaseConfig = {
-      apiKey: "YOUR_API_KEY",
-      authDomain: "YOUR_PROJECT.firebaseapp.com",
-      projectId: "YOUR_PROJECT_ID",
-      storageBucket: "YOUR_PROJECT.appspot.com",
-      messagingSenderId: "YOUR_SENDER_ID",
-      appId: "YOUR_APP_ID"
-    };
+  const firebaseConfig = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "shopdientu-chinhhang.firebaseapp.com",
+    projectId: "shopdientu-chinhhang",
+    storageBucket: "shopdientu-chinhhang.appspot.com",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId: "YOUR_APP_ID"
+  };
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const provider = new GoogleAuthProvider();
-    // Tùy chọn: luôn hiện bảng chọn tài khoản Google nếu máy có nhiều Gmail
-    provider.setCustomParameters({ prompt: 'select_account' });
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
 
+  // 1. Bấm nút -> chuyển hẳn sang trang đăng nhập Google (bắt được cả khi nút nằm trong modal)
+  document.addEventListener("click", async (e) => {
+    const btnGoogle = e.target.closest("#btn-google-login");
+    if (!btnGoogle) return;
+    btnGoogle.disabled = true;
+    try {
+      await signInWithRedirect(auth, provider);
+    } catch (error) {
+      console.error("Lỗi chuyển hướng Google:", error.code, error.message);
+      alert("Không thể mở đăng nhập Google: " + error.message);
+      btnGoogle.disabled = false;
+    }
+  });
+
+  // 2. Nhận kết quả sau khi Google chuyển hướng quay lại GitHub Pages
+  try {
+    const result = await getRedirectResult(auth);
+    if (result?.user) {
+      console.log("Đăng nhập Google thành công:", result.user.email);
+    }
+  } catch (error) {
+    console.error("Lỗi kết quả Google redirect:", error.code, error.message);
+    if (error.code === "auth/unauthorized-domain") {
+      alert("Tên miền chưa được cấp quyền trong Firebase Authorized domains.");
+    } else {
+      alert("Lỗi đăng nhập Google: " + error.message);
+    }
+  }
+
+  // 3. Đồng bộ trạng thái đăng nhập xuyên suốt trang
+  onAuthStateChanged(auth, (user) => {
     const btnGoogle = document.getElementById("btn-google-login");
-
-    // 2. Xử lý khi bấm nút
-    document.addEventListener("click", async (e) => {
-      const btnGoogle = e.target.closest("#btn-google-login");
-      if (!btnGoogle) return;
-      btnGoogle.disabled = true; // Chống bấm liên tục
-      try {
-        const result = await signInWithPopup(auth, provider);
-        const user = result.user;
-        alert("Đăng nhập thành công! Xin chào: " + user.displayName);
-        // Bạn có thể chuyển trang hoặc lưu thông tin user tại đây
-      } catch (error) {
-        console.error("Lỗi đăng nhập Google:", error.code, error.message);
-        if (error.code === "auth/unauthorized-domain") {
-          alert("Lỗi: Tên miền web này chưa được thêm vào Authorized domains trong Firebase!");
-        } else if (error.code === "auth/popup-blocked") {
-          alert("Trình duyệt đang chặn cửa sổ bật lên (popup). Hãy cho phép popup rồi thử lại.");
-        } else if (error.code !== "auth/popup-closed-by-user") {
-          alert("Không thể đăng nhập: " + error.message);
-        }
-      } finally {
-        btnGoogle.disabled = false;
-      }
-    });
-
-    // 3. Tự động nhận diện khi người dùng đã đăng nhập từ trước
-    onAuthStateChanged(auth, (user) => {
-      if (user) {
-        console.log("Đang đăng nhập với:", user.email);
-        console.log("Ảnh đại diện:", user.photoURL);
-      }
-    });
-  </script>
+    if (btnGoogle) btnGoogle.disabled = false;
+    if (user) {
+      console.log("Đang đăng nhập:", user.uid, user.email);
+    }
+  });
+</script>
 </body>
 </html>
