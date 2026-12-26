@@ -2193,6 +2193,9 @@
     getRedirectResult,
     onAuthStateChanged
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import {
+    getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
@@ -2211,7 +2214,38 @@ const firebaseConfig = {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
 
-    function syncAppAuthState(user) {
+      function renderGoogleBadge(profile) {
+    let badge = document.getElementById("google-user-badge");
+    if (!profile) {
+      if (badge) badge.remove();
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement("div");
+      badge.id = "google-user-badge";
+      badge.style.cssText = "position:fixed;top:12px;right:12px;z-index:9999;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,0.12);font-size:13px;font-weight:600;color:#0f172a;";
+      document.body.appendChild(badge);
+    }
+    badge.innerHTML = `
+      ${profile.photoURL ? `<img src="${profile.photoURL}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;" referrerpolicy="no-referrer">` : ""}
+      <span>${profile.displayName}</span>
+      <button id="btn-google-logout" type="button" style="margin-left:6px;background:#ef4444;color:#fff;border:none;border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer;">Đăng xuất</button>
+    `;
+    document.getElementById("btn-google-logout").onclick = async () => {
+      try {
+        const { signOut } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
+        await signOut(auth);
+      } catch (err) {
+        console.error("[GoogleAuth] Lỗi đăng xuất:", err);
+      }
+      localStorage.removeItem("techshop_google_user");
+      window.currentUser = null;
+      renderGoogleBadge(null);
+      if (typeof window.updateAuthNavUI === "function") window.updateAuthNavUI();
+    };
+  }
+
+  function syncAppAuthState(user) {
     const btnGoogle = document.getElementById("btn-google-login");
     if (btnGoogle) btnGoogle.disabled = false;
 
@@ -2223,38 +2257,16 @@ const firebaseConfig = {
         photoURL: user.photoURL || ""
       };
       localStorage.setItem("techshop_google_user", JSON.stringify(profile));
-
-      if (typeof window.updateAuthNavUI === "function") {
-        window.updateAuthNavUI();
-      }
-
-      let badge = document.getElementById("google-user-badge");
-      if (!badge) {
-        badge = document.createElement("div");
-        badge.id = "google-user-badge";
-        badge.style.cssText = "position:fixed;top:12px;right:12px;z-index:9999;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 4px 12px rgba(0,0,0,0.12);font-size:13px;font-weight:600;color:#0f172a;";
-        document.body.appendChild(badge);
-      }
-      badge.innerHTML = `
-        ${profile.photoURL ? `<img src="${profile.photoURL}" style="width:24px;height:24px;border:none;border-radius:50%;object-fit:cover;">` : ""}
-        <span>${profile.displayName}</span>
-        <button id="btn-google-logout" type="button" style="margin-left:6px;background:#ef4444;color:#fff;border:none;border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer;">Đăng xuất</button>
-      `;
-
-      document.getElementById("btn-google-logout").onclick = async () => {
-        const { signOut } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js");
-        await signOut(auth);
-        localStorage.removeItem("techshop_google_user");
-        badge.remove();
-        if (typeof window.updateAuthNavUI === "function") window.updateAuthNavUI();
-      };
+      window.currentUser = profile;
+      renderGoogleBadge(profile);
     } else {
       localStorage.removeItem("techshop_google_user");
-      const badge = document.getElementById("google-user-badge");
-      if (badge) badge.remove();
-      if (typeof window.updateAuthNavUI === "function") {
-        window.updateAuthNavUI();
-      }
+      window.currentUser = null;
+      renderGoogleBadge(null);
+    }
+
+    if (typeof window.updateAuthNavUI === "function") {
+      window.updateAuthNavUI();
     }
   }
 
