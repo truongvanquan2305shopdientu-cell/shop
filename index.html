@@ -2196,7 +2196,6 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
-
 const firebaseConfig = {
   apiKey: "AIzaSyAb4t8V89rXXVgumZLI6S8EeSgPrOs4ivE",
   authDomain: "shopdientu-chinhhang.firebaseapp.com",
@@ -2207,19 +2206,9 @@ const firebaseConfig = {
   appId: "1:307903875669:web:9b8f713ee5ce9952b4a2dc",
   measurementId: "G-F70CKZ705B"
 };
-
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const analytics = getAnalytics(app);
-
-// Khởi tạo Firebase
-const app = initializeApp ( firebaseConfig );
-const analytics = getAnalytics ( app );
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const provider = new GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: "select_account" });
-
   // 1. Bấm nút -> chuyển hẳn sang trang đăng nhập Google (bắt được cả khi nút nằm trong modal)
   document.addEventListener("click", async (e) => {
     const btnGoogle = e.target.closest("#btn-google-login");
