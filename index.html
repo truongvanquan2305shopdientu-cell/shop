@@ -2155,6 +2155,11 @@
           </div>
         </div>
       </div>`;
+  m.innerHTML += '<div id="admin-cloud-report" class="mt-4"></div>';
+  if (typeof window.renderAdminCloudReport === "function") {
+    window.renderAdminCloudReport("admin-cloud-report");
+  }
+
     }
     function saveShopInfoSettings(e) {
       e.preventDefault();
@@ -2193,8 +2198,9 @@
     getRedirectResult,
     onAuthStateChanged
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import {
-    getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp
+    import {
+    getFirestore, collection, doc, setDoc, addDoc, getDocs,
+    query, orderBy, onSnapshot, serverTimestamp
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   // For Firebase JS SDK v7.20.0 and later, measurementId is optional
@@ -2310,6 +2316,193 @@ const firebaseConfig = {
   onAuthStateChanged(auth, (user) => {
     syncAppAuthState(user);
   });
+  // Lưu/cập nhật tài khoản mỗi khi có người đăng nhập từ bất kỳ thiết bị nào
+  async function saveUserProfileToCloud(user) {
+    if (!user) return;
+    await setDoc(doc(db, "users", user.uid), {
+      uid: user.uid,
+      email: user.email || "",
+      displayName: user.displayName || user.email || "Khách hàng",
+      photoURL: user.photoURL || "",
+      provider: user.providerData?.[0]?.providerId || "google.com",
+      lastLoginAt: serverTimestamp()
+    }, { merge: true });
+  }
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) saveUserProfileToCloud(user).catch((e) => console.error("[UsersSync]", e));
+  });
+
+  // Dành cho trang/tab Quản trị viên xem toàn bộ tài khoản & đơn hàng
+  window.loadAdminUsersAndOrders = async function () {
+    const [usersSnap, ordersSnap] = await Promise.all([
+      getDocs(query(collection(db, "users"), orderBy("lastLoginAt", "desc"))),
+      getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")))
+    ]);
+    return {
+      users: usersSnap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      orders: ordersSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
+    };
+  };
+  <script>
+  window.renderAdminCloudReport = async function (containerId = "admin-cloud-report") {
+    const box = document.getElementById(containerId);
+    if (!box) return;
+
+    if (typeof window.loadAdminUsersAndOrders !== "function") {
+      box.innerHTML = `<p class="text-sm text-rose-600">Chưa nạp được hàm loadAdminUsersAndOrders từ Firebase.</p>`;
+      return;
+    }
+
+    box.innerHTML = `<p class="text-sm text-slate-500">Đang tải dữ liệu tài khoản & đơn hàng từ Firestore...</p>`;
+
+    try {
+      const { users, orders } = await window.loadAdminUsersAndOrders();
+
+      const validOrders = orders.filter((o) => o.status !== "Đã hủy");
+      const totalRevenue = validOrders.reduce(
+        (sum, o) => sum + Number(o.totalAmount ?? o.total ?? 0),
+        0
+      );
+      // Nếu đơn có costPrice / totalCost thì tính chính xác; không có thì ước lượng biên 20%
+      const totalProfit = validOrders.reduce((sum, o) => {
+        if (typeof o.profit === "number") return sum + o.profit;
+        const amt = Number(o.totalAmount ?? o.total ?? 0);
+        const cost = typeof o.totalCost === "number" ? o.totalCost : amt * 0.8;
+        return sum + (amt - cost);
+      }, 0);
+
+      window._latestAdminCloudOrders = orders;
+
+      const fmtMoney = (n) => Number(n || 0).toLocaleString("vi-VN") + "₫";
+      const fmtDate = (ts) => {
+        if (!ts) return "—";
+        const d = ts.toDate ? ts.toDate() : new Date(ts);
+        return isNaN(d.getTime()) ? "—" : d.toLocaleString("vi-VN");
+      };
+
+      const userRows = users.length
+        ? users.map((u) => `
+            <tr class="border-t border-slate-100">
+              <td class="py-2 px-3 font-medium text-slate-800">${u.displayName || "Khách hàng"}</td>
+              <td class="py-2 px-3 text-slate-600">${u.email || "—"}</td>
+              <td class="py-2 px-3 text-slate-500">${u.provider || "google.com"}</td>
+              <td class="py-2 px-3 text-slate-500">${fmtDate(u.lastLoginAt)}</td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="4" class="py-3 px-3 text-center text-slate-400">Chưa có tài khoản nào trên Cloud.</td></tr>`;
+
+      const orderRows = orders.length
+        ? orders.map((o) => {
+            const amt = Number(o.totalAmount ?? o.total ?? 0);
+            const profit = typeof o.profit === "number"
+              ? o.profit
+              : (o.status === "Đã hủy" ? 0 : amt - (typeof o.totalCost === "number" ? o.totalCost : amt * 0.8));
+            return `
+              <tr class="border-t border-slate-100">
+                <td class="py-2 px-3 font-mono text-xs">${o.orderId || o.id}</td>
+                <td class="py-2 px-3 text-slate-800">${o.customerName || o.userEmail || "Khách"}</td>
+                <td class="py-2 px-3 text-slate-500 text-xs">${o.userEmail || "—"}</td>
+                <td class="py-2 px-3 font-semibold text-slate-900">${fmtMoney(amt)}</td>
+                <td class="py-2 px-3 font-semibold text-emerald-700">${fmtMoney(profit)}</td>
+                <td class="py-2 px-3 text-xs">${o.status || "Mới"}</td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="6" class="py-3 px-3 text-center text-slate-400">Chưa có đơn hàng nào trên Cloud.</td></tr>`;
+
+      box.innerHTML = `
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Tài khoản đã đăng nhập</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-1">${users.length}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Doanh thu đơn hợp lệ</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-1">${fmtMoney(totalRevenue)}</div>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-2xl p-4">
+              <div class="text-xs text-slate-500">Lợi nhuận ước tính</div>
+              <div class="text-xl font-extrabold text-emerald-700 mt-1">${fmtMoney(totalProfit)}</div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="window.renderAdminCloudReport('${containerId}')"
+              class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">
+              Làm mới từ Firestore
+            </button>
+            <button type="button" onclick="window.exportAdminCloudOrdersCsv()"
+              class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">
+              Xuất CSV đơn hàng
+            </button>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
+            <div class="px-4 py-3 text-sm font-bold text-slate-800 border-b border-slate-100">
+              Danh sách người dùng đã đăng nhập (users)
+            </div>
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase">
+                <tr>
+                  <th class="py-2 px-3">Tên hiển thị</th>
+                  <th class="py-2 px-3">Email</th>
+                  <th class="py-2 px-3">Nhà cung cấp</th>
+                  <th class="py-2 px-3">Lần đăng nhập cuối</th>
+                </tr>
+              </thead>
+              <tbody>${userRows}</tbody>
+            </table>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-x-auto">
+            <div class="px-4 py-3 text-sm font-bold text-slate-800 border-b border-slate-100">
+              Danh sách người mua & lợi nhuận (orders)
+            </div>
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase">
+                <tr>
+                  <th class="py-2 px-3">Mã đơn</th>
+                  <th class="py-2 px-3">Khách hàng</th>
+                  <th class="py-2 px-3">Email</th>
+                  <th class="py-2 px-3">Tổng tiền</th>
+                  <th class="py-2 px-3">Lợi nhuận</th>
+                  <th class="py-2 px-3">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>${orderRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    } catch (err) {
+      console.error("[AdminCloudReport]", err);
+      box.innerHTML = `<p class="text-sm text-rose-600">Không tải được dữ liệu Admin (${err.code || "error"}): ${err.message}</p>`;
+    }
+  };
+
+  window.exportAdminCloudOrdersCsv = function () {
+    const orders = window._latestAdminCloudOrders || [];
+    const rows = [["MaDon", "KhachHang", "Email", "TongTien", "TrangThai"]];
+    orders.forEach((o) => {
+      rows.push([
+        o.orderId || o.id || "",
+        o.customerName || "",
+        o.userEmail || "",
+        Number(o.totalAmount ?? o.total ?? 0),
+        o.status || "Mới"
+      ]);
+    });
+    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "TechShop_Cloud_DonHang.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 </script>
 
 </body>
