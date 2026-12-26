@@ -2194,15 +2194,20 @@
     onAuthStateChanged
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
-  const firebaseConfig = {
-  apiKey: "AIzaSy...", 
-  authDomain: "shopdientu-chinhhang.firebaseapp.com",
-  projectId: "shopdientu-chinhhang",
-  storageBucket: "shopdientu-chinhhang.appspot.com",
-  messagingSenderId: "1234567890", 
-  appId: "1:1234567890:web:..." 
+   firebaseConfig = { 
+  apiKey : "AIzaSyAb4t8V89rXXVgumZLI6S8EeSgPrOs4ivE" , 
+  authDomain : "shopdientu-chinhhang.firebaseapp.com" , 
+  URL cơ sở dữ liệu : "https://shopdientu-chinhhang-default-rtdb.firebaseio.com" , 
+  projectId : "shopdientu-chinhhang" , 
+  storageBucket : "shopdientu-chinhhang.firebasestorage.app" , 
+  messagingSenderId : "307903875669" , 
+  appId : "1:307903875669:web:9b8f713ee5ce9952b4a2dc" , 
+  measurementId : "G-F70CKZ705B" 
 };
 
+// Khởi tạo Firebase
+const app = initializeApp ( firebaseConfig );
+const analytics = getAnalytics ( app );
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const provider = new GoogleAuthProvider();
