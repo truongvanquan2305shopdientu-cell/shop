@@ -2184,7 +2184,7 @@
       }
     });
   </script>
-<script type="module">
+<<script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import {
     getAuth,
@@ -2194,6 +2194,7 @@
     onAuthStateChanged
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
+  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyAb4t8V89rXXVgumZLI6S8EeSgPrOs4ivE",
   authDomain: "shopdientu-chinhhang.firebaseapp.com",
@@ -2204,20 +2205,45 @@ const firebaseConfig = {
   appId: "1:307903875669:web:9b8f713ee5ce9952b4a2dc",
   measurementId: "G-F70CKZ705B"
 };
-  
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: "select_account" });
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+
+  function syncAppAuthState(user) {
+    const btnGoogle = document.getElementById("btn-google-login");
+    if (btnGoogle) btnGoogle.disabled = false;
+
+    if (user) {
+      localStorage.setItem("techshop_google_user", JSON.stringify({
+        uid: user.uid,
+        email: user.email || "",
+        displayName: user.displayName || user.email || "Người dùng Google",
+        photoURL: user.photoURL || ""
+      }));
+    } else {
+      localStorage.removeItem("techshop_google_user");
+    }
+
+    if (typeof window.updateAuthNavUI === "function") {
+      window.updateAuthNavUI();
+    }
+  }
 
   document.addEventListener("click", async (e) => {
     const btnGoogle = e.target.closest("#btn-google-login");
     if (!btnGoogle) return;
+
+    e.preventDefault();
     btnGoogle.disabled = true;
+    console.log("[GoogleAuth] Đang chuyển hướng sang Google...");
+
     try {
       await signInWithRedirect(auth, provider);
     } catch (error) {
-      alert("Không thể mở đăng nhập Google: " + error.message);
+      console.error("[GoogleAuth] Lỗi chuyển hướng:", error.code, error.message);
+      alert("Không thể mở đăng nhập Google (" + (error.code || "unknown") + "): " + error.message);
       btnGoogle.disabled = false;
     }
   });
@@ -2226,20 +2252,25 @@ provider.setCustomParameters({ prompt: "select_account" });
     try {
       const result = await getRedirectResult(auth);
       if (result?.user) {
-        console.log("Đăng nhập Google thành công:", result.user.email);
+        syncAppAuthState(result.user);
+        if (typeof window.showToast === "function") {
+          window.showToast("Đăng nhập Google thành công: " + result.user.email, "success");
+        }
       }
     } catch (error) {
-      alert("Lỗi đăng nhập Google: " + error.message);
+      console.error("[GoogleAuth] Lỗi redirect:", error.code, error.message);
+      if (error.code === "auth/unauthorized-domain") {
+        alert("Tên miền chưa được cấp quyền trong Firebase Authorized domains.");
+      } else {
+        alert("Lỗi đăng nhập Google (" + (error.code || "unknown") + "): " + error.message);
+      }
     }
   })();
 
   onAuthStateChanged(auth, (user) => {
-    const btnGoogle = document.getElementById("btn-google-login");
-    if (btnGoogle) btnGoogle.disabled = false;
-    if (user) {
-      console.log("Đang đăng nhập:", user.uid, user.email);
-    }
+    syncAppAuthState(user);
   });
 </script>
+
 </body>
 </html>
