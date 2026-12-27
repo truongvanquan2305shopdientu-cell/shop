@@ -1406,12 +1406,37 @@
     function openInvoiceModalByIndex(i) { if (orders[i]) openInvoiceModal(orders[i]); }
     function closeInvoiceModal() { document.getElementById('invoice-modal').classList.add('hidden'); }
     function printInvoice() { document.body.classList.remove('print-admin-mode'); window.print(); }
+ const ADMIN_EMAILS = ["truongvanquan2305.shopdientu@gmail.com"];
+
+function isAdminEmail(email) {
+  return Boolean(email) && ADMIN_EMAILS.includes(String(email).trim().toLowerCase());
+}
+
+function isAdminSession(userObj) {
+  const u = userObj || (typeof currentUser !== "undefined" ? currentUser : null) || window.currentUser;
+  if (!u) return false;
+  return Boolean(u.isAdmin || isAdminEmail(u.email) || isAdminEmail(window.currentUser?.email));
+}
+
+function openAdminPanel() {
+  const u = (typeof currentUser !== "undefined" ? currentUser : null) || window.currentUser;
+  if (!isAdminSession(u)) {
+    if (typeof window.showToast === "function") {
+      window.showToast("Chỉ tài khoản Gmail quản trị mới mở được Cài đặt.", "error");
+    }
+    return;
+  }
+  if (typeof openAdminModal === "function") openAdminModal();
+}
+
+window.isAdminEmail = isAdminEmail;
+window.isAdminSession = isAdminSession;
 
     function updateAuthNavUI() { const l = document.getElementById('auth-nav-label'); if (l) l.textContent = currentUser ? (currentUser.name || currentUser.email) : 'Đăng nhập'; }
     function updateOrdersCountBadge() {
       const b = document.getElementById('orders-count-badge'); if (!b) return;
       if (!currentUser) { b.classList.add('hidden'); return; }
-      const cnt = currentUser.isAdmin ? orders.length : orders.filter(o => String(o.customerEmail||'').toLowerCase() === String(currentUser.email||'').toLowerCase()).length;
+      const cnt = isAdminSession(currentUser)? orders.length : orders.filter(o => String(o.customerEmail||'').toLowerCase() === String(currentUser.email||'').toLowerCase()).length;
       b.textContent = cnt; b.classList.toggle('hidden', cnt === 0);
     }
     function openOrdersModal() {
@@ -1419,7 +1444,7 @@
       if (!currentUser) {
         body.innerHTML = `<div class="text-center py-12 bg-slate-50 rounded-2xl space-y-3"><div class="text-sm font-bold">Vui lòng đăng nhập để xem lịch sử đơn hàng</div><button onclick="closeOrdersModal(); openAuthModal('login');" class="px-5 py-2 rounded-xl bg-blue-600 text-white text-xs font-bold">Đăng nhập ngay</button></div>`;
       } else {
-        const list = currentUser.isAdmin ? orders : orders.filter(o => String(o.customerEmail||'').toLowerCase() === String(currentUser.email||'').toLowerCase());
+        const list = isAdminSession(currentUser) ? orders : orders.filter(o => String(o.customerEmail||'').toLowerCase() === String(currentUser.email||'').toLowerCase());
         body.innerHTML = list.length ? list.map(o => {
           const gi = orders.indexOf(o);
           return `<div class="bg-white border border-slate-200 rounded-2xl p-4 flex justify-between items-center gap-3 text-xs">
@@ -1436,7 +1461,7 @@
       const active = tab === 'register' ? 'register' : 'login';
       const body = document.getElementById('auth-modal-body');
       if (currentUser) {
-        const myOrders = currentUser.isAdmin ? orders : orders.filter(o => String(o.customerEmail||'').toLowerCase() === String(currentUser.email||'').toLowerCase());
+        const myOrders = isAdminSession(currentUser) ? orders : orders.filter(o => String(o.customerEmail||'').toLowerCase() === String(currentUser.email||'').toLowerCase());
         body.innerHTML = `<div class="w-full space-y-5">
           <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
             <div class="flex flex-col sm:flex-row items-center gap-4">
@@ -1456,7 +1481,8 @@
               </div>
             </div>
             <div class="flex justify-end gap-2 mt-4 pt-4 border-t border-slate-100">
-              ${currentUser.isAdmin ? '<button onclick="closeAuthModal(); openAdminModal();" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Vào Admin</button>' : ''}
+              ${isAdminSession(currentUser) ? '<button type="button" onclick="closeAuthModal(); openAdminPanel();" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center gap-1.5">⚙️ Cài đặt Admin</button>' : ''}
+
               <button onclick="logoutUser()" class="px-4 py-2 rounded-xl bg-red-50 text-red-600 text-xs font-bold">Đăng xuất</button>
             </div>
           </div>
@@ -2245,11 +2271,16 @@ const firebaseConfig = {
       } catch (err) {
         console.error("[GoogleAuth] Lỗi đăng xuất:", err);
       }
-      localStorage.removeItem("techshop_google_user");
-      window.currentUser = null;
-      renderGoogleBadge(null);
-      if (typeof window.updateAuthNavUI === "function") window.updateAuthNavUI();
-    };
+              localStorage.removeItem("techshop_google_user");
+        window.currentUser = null;
+        if (typeof currentUser !== "undefined" && currentUser?.isAdmin) {
+          currentUser = { ...currentUser, isAdmin: false };
+        }
+        const cloudReport = document.getElementById("admin-cloud-report");
+        if (cloudReport) cloudReport.innerHTML = "";
+        renderGoogleBadge(null);
+        if (typeof window.updateAuthNavUI === "function") window.updateAuthNavUI();
+
   }
 
   function syncAppAuthState(user) {
@@ -2257,20 +2288,34 @@ const firebaseConfig = {
     if (btnGoogle) btnGoogle.disabled = false;
 
     if (user) {
+      const isAdminAcct = Boolean(window.isAdminEmail?.(user.email));
       const profile = {
         uid: user.uid,
         email: user.email || "",
         displayName: user.displayName || user.email || "Người dùng Google",
-        photoURL: user.photoURL || ""
+        photoURL: user.photoURL || "",
+        isAdmin: isAdminAcct
       };
       localStorage.setItem("techshop_google_user", JSON.stringify(profile));
       window.currentUser = profile;
+      if (typeof currentUser !== "undefined") {
+        currentUser = Object.assign({}, currentUser || {}, profile, { isAdmin: isAdminAcct });
+      }
+      if (typeof window.syncAdminGearWithAccount === "function") {
+        window.syncAdminGearWithAccount(user);
+      }
       renderGoogleBadge(profile);
     } else {
       localStorage.removeItem("techshop_google_user");
       window.currentUser = null;
+      if (typeof currentUser !== "undefined" && currentUser?.isAdmin) {
+        currentUser = { ...currentUser, isAdmin: false };
+      }
+      const cloudReport = document.getElementById("admin-cloud-report");
+      if (cloudReport) cloudReport.innerHTML = "";
       renderGoogleBadge(null);
     }
+
 
     if (typeof window.updateAuthNavUI === "function") {
       window.updateAuthNavUI();
