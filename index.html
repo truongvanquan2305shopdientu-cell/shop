@@ -2216,45 +2216,24 @@ window.isAdminSession = isAdminSession;
     });
   </script>
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithRedirect,
-  getRedirectResult,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  createUserWithEmailAndPassword
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {
-  getFirestore,
-  collection,
-  doc,
-  setDoc,
-  addDoc,
-  getDocs,
-  query,
-  orderBy,
-  onSnapshot,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-;
+  
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-analytics.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyAb4t8V89rXXVgumZLI6S8EeSgPrOs4ivE",
-  authDomain: "shopdientu-chinhhang.firebaseapp.com",
-  databaseURL: "https://shopdientu-chinhhang-default-rtdb.firebaseio.com",
-  projectId: "shopdientu-chinhhang",
-  storageBucket: "shopdientu-chinhhang.firebasestorage.app",
-  messagingSenderId: "307903875669",
-  appId: "1:307903875669:web:9b8f713ee5ce9952b4a2dc",
-  measurementId: "G-F70CKZ705B"
-};
+  const firebaseConfig = {
+    apiKey: "AIzaSyAb4t8V89rXXVgumZLI6S8EeSgPrOs4ivE",
+    authDomain: "shopdientu-chinhhang.firebaseapp.com",
+    databaseURL: "https://shopdientu-chinhhang-default-rtdb.firebaseio.com",
+    projectId: "shopdientu-chinhhang",
+    storageBucket: "shopdientu-chinhhang.firebasestorage.app",
+    messagingSenderId: "307903875669",
+    appId: "1:307903875669:web:9b8f713ee5ce9952b4a2dc",
+    measurementId: "G-F70CKZ705B"
+  };
 
   const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const db = getFirestore(app);
-  const provider = new GoogleAuthProvider();
+  const analytics = getAnalytics(app);
+
   provider.setCustomParameters({ prompt: "select_account" });
 
       function renderGoogleBadge(profile) {
