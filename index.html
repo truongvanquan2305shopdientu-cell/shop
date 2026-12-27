@@ -2480,30 +2480,7 @@ const firebaseConfig = {
       console.error("[AdminCloudReport]", err);
       box.innerHTML = `<p class="text-sm text-rose-600">Không tải được dữ liệu Admin (${err.code || "error"}): ${err.message}</p>`;
     }
-  };
-
-  window.exportAdminCloudOrdersCsv = function () {
-    const orders = window._latestAdminCloudOrders || [];
-    const rows = [["MaDon", "KhachHang", "Email", "TongTien", "TrangThai"]];
-    orders.forEach((o) => {
-      rows.push([
-        o.orderId || o.id || "",
-        o.customerName || "",
-        o.userEmail || "",
-        Number(o.totalAmount ?? o.total ?? 0),
-        o.status || "Mới"
-      ]);
-    });
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "TechShop_Cloud_DonHang.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-</script>
+      </script>                                                                   </script>
 
 </body>
 </html>
