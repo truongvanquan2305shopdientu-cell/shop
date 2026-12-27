@@ -2360,8 +2360,10 @@ const firebaseConfig = {
   })();
 
   onAuthStateChanged(auth, (user) => {
-    syncAppAuthState(user);
-  });
+  syncAppAuthState(user);
+  if (user) saveUserProfileToCloud(user).catch((e) => console.error("[UsersSync]", e));
+});
+
   // Lưu/cập nhật tài khoản mỗi khi có người đăng nhập từ bất kỳ thiết bị nào
   async function saveUserProfileToCloud(user) {
     if (!user) return;
@@ -2374,10 +2376,6 @@ const firebaseConfig = {
       lastLoginAt: serverTimestamp()
     }, { merge: true });
   }
-
-  onAuthStateChanged(auth, (user) => {
-    if (user) saveUserProfileToCloud(user).catch((e) => console.error("[UsersSync]", e));
-  });
 
   // Dành cho trang/tab Quản trị viên xem toàn bộ tài khoản & đơn hàng
   window.loadAdminUsersAndOrders = async function () {
