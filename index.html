@@ -2217,6 +2217,7 @@ const firebaseConfig = {
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
+  const db = getFirestore(app);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
 
@@ -2344,6 +2345,7 @@ const firebaseConfig = {
       orders: ordersSnap.docs.map((d) => ({ id: d.id, ...d.data() }))
     };
   };
+  </script>
   <script>
   window.renderAdminCloudReport = async function (containerId = "admin-cloud-report") {
     const box = document.getElementById(containerId);
@@ -2480,7 +2482,7 @@ const firebaseConfig = {
       console.error("[AdminCloudReport]", err);
       box.innerHTML = `<p class="text-sm text-rose-600">Không tải được dữ liệu Admin (${err.code || "error"}): ${err.message}</p>`;
     }
-      </script>                                                                   </script>
+</script>
 
 </body>
 </html>
