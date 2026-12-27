@@ -2217,17 +2217,28 @@ window.isAdminSession = isAdminSession;
   </script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import {
-    getAuth,
-    GoogleAuthProvider,
-    signInWithRedirect,
-    getRedirectResult,
-    onAuthStateChanged
-  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-    import {
-    getFirestore, collection, doc, setDoc, addDoc, getDocs,
-    query, orderBy, onSnapshot, serverTimestamp
-  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithRedirect,
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore,
+  collection,
+  doc,
+  setDoc,
+  addDoc,
+  getDocs,
+  query,
+  orderBy,
+  onSnapshot,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+;
 
 const firebaseConfig = {
   apiKey: "AIzaSyAb4t8V89rXXVgumZLI6S8EeSgPrOs4ivE",
@@ -2320,6 +2331,27 @@ const firebaseConfig = {
       window.updateAuthNavUI();
     }
   }
+  window.firebaseEmailLogin = async function (email, password, isRegister = false) {
+    const cleanEmail = email.trim().toLowerCase();
+    try {
+      const cred = isRegister
+        ? await createUserWithEmailAndPassword(auth, cleanEmail, password)
+        : await signInWithEmailAndPassword(auth, cleanEmail, password);
+      syncAppAuthState(cred.user);
+      return cred.user;
+    } catch (err) {
+      const msgMap = {
+        "auth/invalid-credential": "Sai email hoặc mật khẩu.",
+        "auth/user-not-found": "Email chưa có trên Firebase Auth.",
+        "auth/wrong-password": "Mật khẩu không đúng.",
+        "auth/email-already-in-use": "Email này đã được đăng ký.",
+        "auth/weak-password": "Mật khẩu tối thiểu 6 ký tự.",
+        "auth/invalid-email": "Định dạng email không hợp lệ."
+      };
+      alert(msgMap[err.code] || `Lỗi đăng nhập Firebase: ${err.message}`);
+      throw err;
+    }
+  };
 
 
   document.addEventListener("click", async (e) => {
