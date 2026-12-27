@@ -2229,7 +2229,6 @@ window.isAdminSession = isAdminSession;
     query, orderBy, onSnapshot, serverTimestamp
   } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-  // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyAb4t8V89rXXVgumZLI6S8EeSgPrOs4ivE",
   authDomain: "shopdientu-chinhhang.firebaseapp.com",
@@ -2324,21 +2323,33 @@ const firebaseConfig = {
 
 
   document.addEventListener("click", async (e) => {
-    const btnGoogle = e.target.closest("#btn-google-login");
-    if (!btnGoogle) return;
+  const btnGoogle = e.target.closest("#btn-google-login");
+  if (!btnGoogle) return;
 
-    e.preventDefault();
-    btnGoogle.disabled = true;
-    console.log("[GoogleAuth] Đang chuyển hướng sang Google...");
+  e.preventDefault();
+  if (btnGoogle.dataset.busy === "1") return;
+  btnGoogle.dataset.busy = "1";
+  btnGoogle.disabled = true;
 
-    try {
-      await signInWithRedirect(auth, provider);
-    } catch (error) {
-      console.error("[GoogleAuth] Lỗi chuyển hướng:", error.code, error.message);
-      alert("Không thể mở đăng nhập Google (" + (error.code || "unknown") + "): " + error.message);
-      btnGoogle.disabled = false;
+  const unlockTimer = setTimeout(() => {
+    btnGoogle.disabled = false;
+    btnGoogle.dataset.busy = "0";
+    if (typeof window.showToast === "function") {
+      window.showToast("Không chuyển hướng được tới Google. Hãy mở trực tiếp bằng Chrome/Safari.", "error");
     }
-  });
+  }, 5000);
+
+  try {
+    await signInWithRedirect(auth, provider);
+  } catch (err) {
+    clearTimeout(unlockTimer);
+    btnGoogle.disabled = false;
+    btnGoogle.dataset.busy = "0";
+    console.error("[GoogleAuth]", err?.code, err?.message);
+    alert("Lỗi Google (" + (err?.code || "unknown") + "): " + (err?.message || ""));
+  }
+});
+
 
   (async () => {
     try {
